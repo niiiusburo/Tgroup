@@ -4,6 +4,32 @@ When TestSprite runs, treat this file as the task list. For each relevant featur
 
 ---
 
+# TestSprite Plan: deposit-first payment form 2026-12-23
+
+Feature/edit name: v0.32.62 — the payment form uses the deposit first; a skip needs a saved reason (INV-028).
+
+Changed URLs / API routes / data flow:
+- UI: customer profile → service row → pay (`PaymentForm`).
+- API: `POST /api/Payments` (new fields, 409), `GET /api/CustomerBalance/:id` (same formula, shared code).
+- Data flow: balance read on open → deposit auto-filled → optional skip reason → customer lock + balance check → `dbo.payments.deposit_skip_*`.
+
+Expected behavior:
+- Deposit is filled with the smaller of balance and amount owed. Typed cash/bank lowers it only when the total would exceed the amount owed.
+- Leaving usable deposit shows the reasons and blocks saving until one is chosen.
+- Two cashiers cannot spend the same deposit.
+
+User roles: Staff/admin with `payment.add`.
+
+Execution items:
+- [x] PASS: Jest `paymentDepositFirst`, `paymentsTransaction`, `src/routes/payments` — 24/24; real-Postgres two-cashier test 2/2, and it fails when the lock is removed.
+- [x] PASS: Vitest `PaymentForm.submit` + `CustomerProfile`.
+- [x] PASS: Local browser on a throwaway DB copy — deposit 5,000,000, owed 2,500,000: form fills 2,500,000; 1,000,000 cash asks for a reason; saved as mixed 1,500,000 + 1,000,000 with `other_service`; balance 3,500,000.
+- [ ] PENDING: NK production after migration 074 and deploy.
+
+Setup/login data: Local admin `t@clinic.vn`; do not print credentials in this ledger.
+
+---
+
 # TestSprite Plan: treatment-order paid amount sync 2026-10-29
 
 Feature/edit name: v0.32.61 — payments move `saleorders.totalpaid` with `residual`; single-line orders copy paid/owed onto the line.

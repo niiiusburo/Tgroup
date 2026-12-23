@@ -149,7 +149,6 @@ export function CustomerProfileModals({
         <PaymentForm
           defaultCustomerName={profile.name}
           defaultCustomerId={profile.id}
-          depositBalance={profile.depositBalance}
           outstandingBalance={profile.outstandingBalance}
           serviceContext={toPaymentContext(payTargetService, profile)}
           onSubmit={onPaymentSubmit}

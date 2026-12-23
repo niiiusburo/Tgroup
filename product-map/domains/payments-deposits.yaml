@@ -5,6 +5,7 @@ summary: |
   dotkhams. Bank settings support VietQR payload creation.
 owns:
   - api/src/routes/payments.js
+  - api/src/routes/payments/depositRules.js (deposit balance formula, deposit-first rule INV-028)
   - api/src/routes/dotKhams.js (read endpoints for allocation targets)
   - api/src/routes/monthlyPlans.js
   - api/src/routes/bankSettings.js

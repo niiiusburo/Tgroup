@@ -195,6 +195,12 @@
 **Enforced by:** `api/src/routes/payments.js` residual updates and `syncSingleLineOrderAmounts` in `api/src/routes/payments/helpers.js`; `api/src/routes/payments/__tests__/totalPaidSync.test.js`; repair `api/scripts/repair/2026-10-29-saleorder-totalpaid.sql`.
 **Cite when:** Editing payment create/void/delete/allocation code or sale-order money fields.
 
+### INV-028 — Treatment Payments Use the Deposit First
+**Rule:** The payment form MUST fill the deposit source with `min(deposit balance, amount owed)`. A payment that leaves usable deposit MUST store `payments.deposit_skip_reason` (`other_service`, `customer_request`, `refund_pending`, `other` + note). `POST /api/Payments` MUST lock the customer row before it reads the balance, reject use above the balance, and store `not_given` when a client sends no reason. A failed balance load MUST block saving and MUST NOT show 0.
+**Rationale:** Many payments were taken as cash/bank while a deposit was open, so deposits looked unused.
+**Enforced by:** `api/src/routes/payments/depositRules.js`, `website/src/components/payment/PaymentForm.tsx`, `website/src/hooks/usePaymentDepositBalance.ts`; `api/tests/paymentDepositFirst.test.js`, `api/tests/paymentDepositConcurrency.integration.test.js`, `PaymentForm.submit.test.tsx`.
+**Cite when:** Editing payment creation, the payment form, or the deposit balance formula.
+
 ---
 
 ## Incident-Derived Invariants
@@ -224,3 +230,4 @@
 | 2026-07-23 | INV-024 | Added inactive-source selection and reference-retention safeguards | codex/customer-source-incident-guard |
 | 2026-09-20 | INV-026 | Added 3-month lookback for calendar views and reports | feat/calendar-report-3mo-lookback |
 | 2026-10-29 | INV-027 | Added treatment-order totalpaid moves with residual on every payment change | fix/saleorder-totalpaid-sync |
+| 2026-12-23 | INV-028 | Added deposit-first treatment payments with a saved skip reason | feat/deposit-first-payment |

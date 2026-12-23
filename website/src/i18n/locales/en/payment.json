@@ -291,5 +291,20 @@
   "receiptConfirmed": "Confirmed",
   "receiptUnconfirmed": "Unconfirmed",
   "confirmReceipt": "Confirm receipt",
-  "receiptAlreadyConfirmed": "Already confirmed"
+  "receiptAlreadyConfirmed": "Already confirmed",
+  "depositFirst": {
+    "skipped": "{{amount}} of the customer's deposit is not used for this payment. Choose a reason to continue.",
+    "reasonNeeded": "Choose why the deposit is not used",
+    "reasonLabel": "Reason for not using the deposit",
+    "reasons": {
+      "other_service": "Kept for another service",
+      "customer_request": "Customer asked to keep it",
+      "refund_pending": "Deposit is being refunded",
+      "other": "Other reason"
+    },
+    "notePlaceholder": "Enter the reason",
+    "balanceError": "The deposit balance did not load, so the payment cannot be recorded yet.",
+    "retry": "Try again",
+    "insufficient": "The deposit balance just changed and is no longer enough. Check the amounts again."
+  }
 }

@@ -25,6 +25,11 @@ vi.mock('@/contexts/AuthContext', () => ({
   }),
 }));
 
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchCustomerBalance: vi.fn().mockResolvedValue({ depositBalance: 0, outstandingBalance: 1000000 }),
+}));
+
 const mockProfile: CustomerProfileData = {
   id: '1',
   name: 'Test Patient',
@@ -188,10 +193,56 @@ describe('CustomerProfile payment tab', () => {
     fireEvent.click(screen.getByRole('button', { name: /pay 500\.000 ₫/ }));
     const inputs = screen.getAllByPlaceholderText('0');
     fireEvent.change(inputs[1], { target: { value: '500000' } });
-    fireEvent.click(screen.getByRole('button', { name: /ghiNhnThanhTon 500\.000 ₫/ }));
+    const submit = screen.getByRole('button', { name: /ghiNhnThanhTon 500\.000 ₫/ });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
 
     await waitFor(() => expect(onMakePayment).toHaveBeenCalledTimes(1));
     expect(onMakePayment.mock.calls[0][0].allocations[0].invoiceId).toBe('order-so57144');
+  });
+
+  it('keeps the payment form open and shows the message when saving fails', async () => {
+    const onMakePayment = vi.fn().mockRejectedValue(new Error('Payment amount exceeds outstanding balance'));
+    const serviceLine: CustomerService = {
+      id: 'line-s057144',
+      orderId: 'order-so57144',
+      orderName: 'SO57144',
+      date: '2026-02-11',
+      service: 'Niềng răng',
+      doctor: 'Dr A',
+      cost: 1000000,
+      paidAmount: 500000,
+      residual: 500000,
+      status: 'active',
+      tooth: 'manual',
+      notes: '',
+    };
+
+    renderWithProviders(
+      <AuthProvider>
+        <CustomerProfile
+          profile={mockProfile}
+          appointments={[]}
+          services={[serviceLine]}
+          payments={[]}
+          depositList={[]}
+          usageHistory={[]}
+          activeTab="records"
+          onBack={vi.fn()}
+          onMakePayment={onMakePayment}
+        />
+      </AuthProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /pay 500\.000 ₫/ }));
+    const inputs = screen.getAllByPlaceholderText('0');
+    fireEvent.change(inputs[1], { target: { value: '500000' } });
+    const submit = screen.getByRole('button', { name: /ghiNhnThanhTon 500\.000 ₫/ });
+    await waitFor(() => expect(submit).toBeEnabled());
+    fireEvent.click(submit);
+
+    expect(await screen.findByText('Payment amount exceeds outstanding balance')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ghiNhnThanhTon 500\.000 ₫/ })).toBeInTheDocument();
   });
 
   it('hides pay actions when payment.add is missing', () => {

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { fetchPayments, createPayment, voidPayment, deletePayment, type ApiPayment, type ApiPaymentAllocation } from '@/lib/api';
+import { fetchPayments, createPayment, voidPayment, deletePayment, type ApiPayment, type ApiPaymentAllocation, type DepositSkipReasonCode } from '@/lib/api';
 
 export interface PaymentWithAllocations extends ApiPayment {
   allocations: ApiPaymentAllocation[];
@@ -20,6 +20,8 @@ export interface UseCustomerPaymentsResult {
     depositUsed?: number;
     cashAmount?: number;
     bankAmount?: number;
+    depositSkipReason?: DepositSkipReasonCode;
+    depositSkipNote?: string;
     allocations?: { invoice_id?: string; dotkham_id?: string; allocated_amount: number }[];
   }) => Promise<ApiPayment>;
   voidPaymentById: (id: string, reason?: string) => Promise<void>;
@@ -63,6 +65,8 @@ export function useCustomerPayments(customerId: string | null): UseCustomerPayme
       depositUsed: data.depositUsed,
       cashAmount: data.cashAmount,
       bankAmount: data.bankAmount,
+      depositSkipReason: data.depositSkipReason,
+      depositSkipNote: data.depositSkipNote,
       allocations: data.allocations,
     });
     setPayments((prev) => [created as PaymentWithAllocations, ...prev]);

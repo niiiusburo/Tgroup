@@ -174,7 +174,7 @@ Live `method` values are `cash`, `bank_transfer`, `deposit`, and `mixed`. VietQR
 | GET | `/deposits` | Perm:`payment.view` | `?customerId, dateFrom, dateTo, receiptNumber, type, limit, offset` | `{ items[], totalItems }` |
 | GET | `/deposit-usage` | Perm:`payment.view` | `?customerId, dateFrom, dateTo, limit, offset` | `{ items[], totalItems }` |
 | GET | `/:id` | Perm:`payment.view` | — | Payment with allocations |
-| POST | `/` | Perm:`payment.add` | `{ customer_id, service_id, amount, method: cash\|bank_transfer\|deposit\|mixed, notes, payment_date, reference_code, status, deposit_used, cash_amount, bank_amount, deposit_type, receipt_number, allocations[] }` | Created payment |
+| POST | `/` | Perm:`payment.add` | `{ customer_id, service_id, amount, method: cash\|bank_transfer\|deposit\|mixed, notes, payment_date, reference_code, status, deposit_used, cash_amount, bank_amount, deposit_type, receipt_number, allocations[] }` | Created payment. Deposit first (INV-028): optional `deposit_skip_reason`, `deposit_skip_note`; 409 `B_DEPOSIT_INSUFFICIENT` |
 | POST | `/refund` | Perm:`payment.refund` | `{ customer_id, amount, method, notes, payment_date }` | Created refund |
 | PATCH | `/:id` | Perm:`payment.add` | `{ amount, method: cash\|bank_transfer\|deposit\|mixed, notes, payment_date, reference_code, status, deposit_type, receipt_number }` | Updated payment |
 | DELETE | `/:id` | Perm:`payment.void` | — | `{ success, id }` + reverses allocations |

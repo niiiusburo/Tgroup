@@ -301,6 +301,9 @@ Investor identities remain `dbo.partners` employee rows assigned to the `investo
 | `deposit_type` | text | deposit/refund/usage |
 | `receipt_number` | text | TUKH/YYYY/NNNNN |
 | `payment_category` | text | payment/deposit |
+| `deposit_skip_reason` | text | NULL = no usable deposit left; other_service/customer_request/refund_pending/other/not_given (INV-028) |
+| `deposit_skip_note` | text | Required for reason `other` |
+| `deposit_skip_by` | uuid | Employee who saved the skip |
 | `companyid` | uuid | FK → companies |
 | `datecreated` | timestamp | DEFAULT NOW() |
 | `lastupdated` | timestamp | |

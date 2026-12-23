@@ -13,6 +13,8 @@ export declare const PaymentBaseSchema: z.ZodObject<{
     cash_amount: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     bank_amount: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     deposit_type: z.ZodNullable<z.ZodOptional<z.ZodEnum<["deposit", "refund", "usage"]>>>;
+    deposit_skip_reason: z.ZodNullable<z.ZodOptional<z.ZodEnum<["other_service", "customer_request", "refund_pending", "other"]>>>;
+    deposit_skip_note: z.ZodNullable<z.ZodOptional<z.ZodString>>;
     receipt_number: z.ZodNullable<z.ZodOptional<z.ZodString>>;
     allocations: z.ZodNullable<z.ZodOptional<z.ZodArray<z.ZodObject<{
         invoice_id: z.ZodOptional<z.ZodString>;
@@ -41,6 +43,8 @@ export declare const PaymentBaseSchema: z.ZodObject<{
     cash_amount?: number | null | undefined;
     bank_amount?: number | null | undefined;
     deposit_type?: "deposit" | "refund" | "usage" | null | undefined;
+    deposit_skip_reason?: "other_service" | "customer_request" | "refund_pending" | "other" | null | undefined;
+    deposit_skip_note?: string | null | undefined;
     receipt_number?: string | null | undefined;
     allocations?: {
         invoice_id?: string | undefined;
@@ -61,6 +65,8 @@ export declare const PaymentBaseSchema: z.ZodObject<{
     cash_amount?: number | null | undefined;
     bank_amount?: number | null | undefined;
     deposit_type?: "deposit" | "refund" | "usage" | null | undefined;
+    deposit_skip_reason?: "other_service" | "customer_request" | "refund_pending" | "other" | null | undefined;
+    deposit_skip_note?: string | null | undefined;
     receipt_number?: string | null | undefined;
     allocations?: {
         invoice_id?: string | undefined;
@@ -82,6 +88,8 @@ export declare const PaymentCreateSchema: z.ZodObject<Omit<{
     cash_amount: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     bank_amount: z.ZodNullable<z.ZodOptional<z.ZodNumber>>;
     deposit_type: z.ZodNullable<z.ZodOptional<z.ZodEnum<["deposit", "refund", "usage"]>>>;
+    deposit_skip_reason: z.ZodNullable<z.ZodOptional<z.ZodEnum<["other_service", "customer_request", "refund_pending", "other"]>>>;
+    deposit_skip_note: z.ZodNullable<z.ZodOptional<z.ZodString>>;
     receipt_number: z.ZodNullable<z.ZodOptional<z.ZodString>>;
     allocations: z.ZodNullable<z.ZodOptional<z.ZodArray<z.ZodObject<{
         invoice_id: z.ZodOptional<z.ZodString>;
@@ -109,6 +117,8 @@ export declare const PaymentCreateSchema: z.ZodObject<Omit<{
     cash_amount?: number | null | undefined;
     bank_amount?: number | null | undefined;
     deposit_type?: "deposit" | "refund" | "usage" | null | undefined;
+    deposit_skip_reason?: "other_service" | "customer_request" | "refund_pending" | "other" | null | undefined;
+    deposit_skip_note?: string | null | undefined;
     receipt_number?: string | null | undefined;
     allocations?: {
         invoice_id?: string | undefined;
@@ -128,6 +138,8 @@ export declare const PaymentCreateSchema: z.ZodObject<Omit<{
     cash_amount?: number | null | undefined;
     bank_amount?: number | null | undefined;
     deposit_type?: "deposit" | "refund" | "usage" | null | undefined;
+    deposit_skip_reason?: "other_service" | "customer_request" | "refund_pending" | "other" | null | undefined;
+    deposit_skip_note?: string | null | undefined;
     receipt_number?: string | null | undefined;
     allocations?: {
         invoice_id?: string | undefined;
@@ -149,6 +161,8 @@ export declare const PaymentUpdateSchema: z.ZodObject<Omit<{
     cash_amount: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodNumber>>>;
     bank_amount: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodNumber>>>;
     deposit_type: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodEnum<["deposit", "refund", "usage"]>>>>;
+    deposit_skip_reason: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodEnum<["other_service", "customer_request", "refund_pending", "other"]>>>>;
+    deposit_skip_note: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodString>>>;
     receipt_number: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodString>>>;
     allocations: z.ZodOptional<z.ZodNullable<z.ZodOptional<z.ZodArray<z.ZodObject<{
         invoice_id: z.ZodOptional<z.ZodString>;
@@ -176,6 +190,8 @@ export declare const PaymentUpdateSchema: z.ZodObject<Omit<{
     cash_amount?: number | null | undefined;
     bank_amount?: number | null | undefined;
     deposit_type?: "deposit" | "refund" | "usage" | null | undefined;
+    deposit_skip_reason?: "other_service" | "customer_request" | "refund_pending" | "other" | null | undefined;
+    deposit_skip_note?: string | null | undefined;
     receipt_number?: string | null | undefined;
     allocations?: {
         invoice_id?: string | undefined;
@@ -195,6 +211,8 @@ export declare const PaymentUpdateSchema: z.ZodObject<Omit<{
     cash_amount?: number | null | undefined;
     bank_amount?: number | null | undefined;
     deposit_type?: "deposit" | "refund" | "usage" | null | undefined;
+    deposit_skip_reason?: "other_service" | "customer_request" | "refund_pending" | "other" | null | undefined;
+    deposit_skip_note?: string | null | undefined;
     receipt_number?: string | null | undefined;
     allocations?: {
         invoice_id?: string | undefined;

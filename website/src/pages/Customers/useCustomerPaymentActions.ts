@@ -34,6 +34,8 @@ export function useCustomerPaymentActions({
         depositUsed: data.sources?.depositAmount,
         cashAmount: data.sources?.cashAmount,
         bankAmount: data.sources?.bankAmount,
+        depositSkipReason: data.depositSkipReason,
+        depositSkipNote: data.depositSkipNote,
         allocations: data.allocations?.map((a) => ({
           invoice_id: a.invoiceId,
           dotkham_id: a.dotkhamId,
@@ -41,7 +43,9 @@ export function useCustomerPaymentActions({
         })),
       });
 
-      await Promise.all([
+      // The payment is saved. A failed refresh must not look like a failed payment,
+      // because the cashier would save it a second time.
+      await Promise.allSettled([
         Promise.resolve(refetchProfile()),
         Promise.resolve(refetchPayments()),
         Promise.resolve(loadDeposits(data.customerId)),

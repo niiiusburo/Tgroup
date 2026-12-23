@@ -11,6 +11,7 @@ const {
   syncSingleLineOrderAmounts,
   validateAllocationResidual,
 } = require("./payments/helpers");
+const { applyDepositFirstRule } = require("./payments/depositRules");
 const {
   getPaymentById,
   listDepositUsage,
@@ -33,6 +34,7 @@ router.post("/", requirePermission('payment.add'), validate(PaymentCreateSchema)
       payment_date, reference_code, status,
       deposit_used, cash_amount, bank_amount,
       deposit_type, receipt_number,
+      deposit_skip_reason, deposit_skip_note,
       allocations
     } = req.body;
 
@@ -66,6 +68,23 @@ router.post("/", requirePermission('payment.add'), validate(PaymentCreateSchema)
       receipt_number = await generateReceiptNumber("TUKH", client);
     }
 
+    let depositSkip = null;
+    if (payment_category === 'payment') {
+      const rule = await applyDepositFirstRule(client, {
+        customerId: customer_id,
+        amount,
+        method,
+        depositUsed: deposit_used,
+        skipReason: deposit_skip_reason,
+        skipNote: deposit_skip_note,
+      });
+      if (rule.error) {
+        await client.query("ROLLBACK");
+        return res.status(rule.error.status).json(rule.error.body);
+      }
+      depositSkip = rule.skip;
+    }
+
     // Invariant: payment.amount.not-exceeding-residual (CRITICAL)
     const residualErr = await validateAllocationResidual(allocations, client);
     if (residualErr) {
@@ -79,14 +98,17 @@ router.post("/", requirePermission('payment.add'), validate(PaymentCreateSchema)
         customer_id, service_id, amount, method, notes,
         payment_date, reference_code, status,
         deposit_used, cash_amount, bank_amount,
-        deposit_type, receipt_number, payment_category
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        deposit_type, receipt_number, payment_category,
+        deposit_skip_reason, deposit_skip_note, deposit_skip_by
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
       RETURNING *`,
       [
         customer_id, service_id || null, amount, method, notes || null,
         payment_date || null, reference_code || null, status || "posted",
         deposit_used || 0, cash_amount || 0, bank_amount || 0,
         deposit_type || null, receipt_number || null, payment_category,
+        depositSkip?.reason ?? null, depositSkip?.note ?? null,
+        depositSkip ? req.user?.employeeId ?? null : null,
       ]
     );
 

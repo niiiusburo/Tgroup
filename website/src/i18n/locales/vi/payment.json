@@ -291,5 +291,20 @@
   "receiptConfirmed": "Đã xác nhận",
   "receiptUnconfirmed": "Chưa xác nhận",
   "confirmReceipt": "Xác nhận chứng từ",
-  "receiptAlreadyConfirmed": "Đã xác nhận"
+  "receiptAlreadyConfirmed": "Đã xác nhận",
+  "depositFirst": {
+    "skipped": "Khách còn {{amount}} tạm ứng chưa dùng cho lần thanh toán này. Chọn lý do để tiếp tục.",
+    "reasonNeeded": "Cần chọn lý do không trừ tạm ứng",
+    "reasonLabel": "Lý do không trừ tạm ứng",
+    "reasons": {
+      "other_service": "Giữ cho dịch vụ khác",
+      "customer_request": "Khách yêu cầu giữ lại",
+      "refund_pending": "Đang chờ hoàn tạm ứng",
+      "other": "Lý do khác"
+    },
+    "notePlaceholder": "Nhập lý do",
+    "balanceError": "Không tải được số dư tạm ứng, nên chưa thể ghi nhận thanh toán.",
+    "retry": "Thử lại",
+    "insufficient": "Số dư tạm ứng vừa thay đổi và không còn đủ. Vui lòng kiểm tra lại số tiền."
+  }
 }
