@@ -173,13 +173,10 @@ export function CustomerProfile(props: OrchestratorProps) {
   };
 
   const handlePaymentSubmit = async (data: PaymentFormData) => {
-    try {
-      if (onMakePayment) await onMakePayment(data);
-      setShowPaymentModal(false);
-      setPayTargetService(null);
-    } catch (error) {
-      console.error('Failed to make payment:', error);
-    }
+    // A failed save rejects here so PaymentForm stays open and shows the error.
+    if (onMakePayment) await onMakePayment(data);
+    setShowPaymentModal(false);
+    setPayTargetService(null);
   };
 
   return (

@@ -88,7 +88,8 @@ Current governance note: when changing `contracts/payment.ts`, `website/src/hook
 |---|---|---|
 | `api/src/routes/payments.js` | `api/tests/readRoutePermissions.test.js`, `website/e2e/team-charlie-payments.spec.ts`, `website/src/lib/allocatePaymentSources.test.ts` | Money logic is high-risk. |
 | `api/src/routes/payments/helpers.js` | `website/src/lib/allocatePaymentSources.test.ts`, payment backend tests | Allocation math, receipt generation, residual validation. |
-| `website/src/components/payment/PaymentForm.tsx` | `PaymentForm.submit.test.tsx`, `website/e2e/vietqr-payment.spec.ts` | Payment entry and mixed-method breakdown. |
+| `website/src/components/payment/PaymentForm.tsx` | `PaymentForm.submit.test.tsx`, `CustomerProfile.test.tsx`, `website/e2e/vietqr-payment.spec.ts` | Payment entry, deposit first with skip reason (INV-028), mixed-method breakdown, visible save errors. |
+| `api/src/routes/payments/depositRules.js` | `api/tests/paymentDepositFirst.test.js`, `api/tests/paymentDepositConcurrency.integration.test.js` (needs `TEST_DATABASE_URL`) | Skip reason, use above balance, two cashiers at once. |
 | `contracts/payment.ts` | `npm --prefix contracts run build`, `website/src/hooks/useDeposits.test.tsx`, `website/src/components/payment/PaymentHistory.test.tsx`, `website/src/components/payment/CustomerDeposits.test.tsx`, `website/e2e/team-charlie-payments.spec.ts`, `website/e2e/vietqr-payment.spec.ts` | Schema change cascades into payment method labels, deposit history, VietQR-as-bank-transfer entry, reports/export grouping, and shared package consumers. |
 | `api/src/routes/monthlyPlans.js` | `website/e2e/team-charlie-payments.spec.ts` | Installment plan payments. |
 

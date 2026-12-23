@@ -265,6 +265,8 @@ Normal `POST /api/Partners` and `PUT /api/Partners/:id` do not assign or change 
 ```
 **Behavior:** If no allocations and no serviceId, backend classifies as `deposit` (see INV-004).
 
+**Deposit first (INV-028, 2026-12-23):** optional `deposit_skip_reason: 'other_service' | 'customer_request' | 'refund_pending' | 'other'` and `deposit_skip_note` (max 500, required for `other`). `deposit_used`, `cash_amount` and `bank_amount` must be >= 0. Errors: `409 { error: { code: 'B_DEPOSIT_INSUFFICIENT', field, message } }` when use exceeds the balance; `400 U_DEPOSIT_SKIP_NOTE_REQUIRED`. A skip without a reason is accepted and stored as `not_given`.
+
 #### PATCH /api/Payments/:id
 **Auth:** Requires `payment.add`.
 **Body:** Partial `PaymentUpdateSchema` fields:
@@ -676,7 +678,9 @@ export const PaymentBaseSchema = z.object({
   payment_date: z.string().optional().nullable(),
   reference_code: z.string().optional().nullable(),
   status: z.enum(["posted","voided"]).optional().nullable(),
-  deposit_used: z.coerce.number().optional().nullable(),
+  deposit_used: z.coerce.number().min(0).optional().nullable(),
+  deposit_skip_reason: z.enum(["other_service","customer_request","refund_pending","other"]).optional().nullable(),
+  deposit_skip_note: z.string().max(500).optional().nullable(),
   cash_amount: z.coerce.number().optional().nullable(),
   bank_amount: z.coerce.number().optional().nullable(),
   deposit_type: z.enum(["deposit","refund","usage"]).optional().nullable(),

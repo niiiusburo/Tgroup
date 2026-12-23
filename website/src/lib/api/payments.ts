@@ -60,6 +60,10 @@ export async function fetchPayments(
   return apiFetch<{ items: ApiPayment[]; totalItems: number }>(`/Payments?${searchParams.toString()}`);
 }
 
+// Keep in step with deposit_skip_reason in contracts/payment.ts (INV-028).
+export const DEPOSIT_SKIP_REASONS = ['other_service', 'customer_request', 'refund_pending', 'other'] as const;
+export type DepositSkipReasonCode = (typeof DEPOSIT_SKIP_REASONS)[number];
+
 export async function createPayment(data: {
   customerId: string;
   serviceId?: string;
@@ -73,6 +77,8 @@ export async function createPayment(data: {
   cashAmount?: number;
   bankAmount?: number;
   depositType?: 'deposit' | 'refund' | 'usage';
+  depositSkipReason?: DepositSkipReasonCode;
+  depositSkipNote?: string;
   allocations?: { invoice_id?: string; dotkham_id?: string; allocated_amount: number }[];
 }): Promise<ApiPayment> {
   return apiFetch<ApiPayment>('/Payments', {
@@ -90,6 +96,8 @@ export async function createPayment(data: {
       cash_amount: data.cashAmount ?? 0,
       bank_amount: data.bankAmount ?? 0,
       deposit_type: data.depositType,
+      deposit_skip_reason: data.depositSkipReason,
+      deposit_skip_note: data.depositSkipNote,
       allocations: data.allocations,
     },
   });

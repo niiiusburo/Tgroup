@@ -5,10 +5,13 @@
  * Multi-source (wallet + cash + bank) is capped at serviceContext.residual.
  *
  * @crossref:used-in[CustomerProfile.tsx]
- * @crossref:uses[ServicePaymentCard, VietQrModal, CurrencyInput, useDeposits, allocatePaymentSources]
+ * Deposit first (INV-028): the wallet source is filled automatically. Paying less from
+ * the wallet than possible needs a reason, which is saved with the payment.
+ *
+ * @crossref:uses[ServicePaymentCard, VietQrModal, CurrencyInput, usePaymentDepositBalance, DepositSkipReason, allocatePaymentSources]
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useTimezone } from '@/contexts/TimezoneContext';
 import {
@@ -17,7 +20,10 @@ import {
 'lucide-react';
 import { VietQrModal } from './VietQrModal';
 import { ServicePaymentCard, type ServicePaymentContext } from './ServicePaymentCard';
-import { useDeposits } from '@/hooks/useDeposits';
+import { DepositSkipReason } from './DepositSkipReason';
+import { usePaymentDepositBalance } from '@/hooks/usePaymentDepositBalance';
+import { ApiError } from '@/lib/api/core';
+import type { DepositSkipReasonCode } from '@/lib/api/payments';
 import { formatVND } from '@/lib/formatting';
 import { CurrencyInput } from '@/components/shared/CurrencyInput';
 import { allocatePaymentSources } from '@/lib/allocatePaymentSources';
@@ -46,6 +52,8 @@ export interface PaymentFormData {
   readonly referenceCode?: string;
   readonly sources?: PaymentSourceBreakdown;
   readonly allocations?: PaymentAllocationInput[];
+  readonly depositSkipReason?: DepositSkipReasonCode;
+  readonly depositSkipNote?: string;
 }
 
 interface PaymentFormProps {
@@ -55,7 +63,6 @@ interface PaymentFormProps {
   readonly defaultCustomerId: string;
   readonly defaultCustomerName: string;
   readonly defaultCustomerPhone?: string;
-  readonly depositBalance?: number;
   readonly outstandingBalance?: number;
   readonly defaultNotes?: string;
   readonly defaultPaymentDate?: string;
@@ -73,7 +80,6 @@ export function PaymentForm({
   defaultCustomerId,
   defaultCustomerName,
   defaultCustomerPhone = '',
-  depositBalance: externalDepositBalance,
   outstandingBalance: externalOutstandingBalance,
   defaultNotes = '',
   defaultPaymentDate,
@@ -84,19 +90,26 @@ export function PaymentForm({
   isEdit = false
 }: PaymentFormProps) {
   const { t } = useTranslation('payment');
-  const { loadDeposits, balance: depositBalanceData } = useDeposits();
+  const { balance, status: balanceStatus, reload: reloadBalance } = usePaymentDepositBalance(defaultCustomerId);
 
   const cap = Math.max(0, serviceContext.residual);
+  const availableDeposit = balance.depositBalance;
+  const outstandingBalance = externalOutstandingBalance ?? balance.outstandingBalance;
 
-  const seed = useMemo(() => allocatePaymentSources(cap, {
-    deposit: defaultDepositAmount,
-    cash: defaultCashAmount,
-    bank: defaultBankAmount
-  }), [cap, defaultDepositAmount, defaultCashAmount, defaultBankAmount]);
-
-  const [depositAmount, setDepositAmount] = useState(seed.deposit);
-  const [cashAmount, setCashAmount] = useState(seed.cash);
-  const [bankAmount, setBankAmount] = useState(seed.bank);
+  // null = the cashier has not chosen a deposit amount: use as much deposit as possible.
+  const [depositChoice, setDepositChoice] = useState<number | null>(
+    isEdit || defaultDepositAmount > 0 ? defaultDepositAmount : null
+  );
+  const [cashAmount, setCashAmount] = useState(Math.min(cap, Math.max(0, defaultCashAmount)));
+  const [bankAmount, setBankAmount] = useState(
+    Math.min(cap - Math.min(cap, Math.max(0, defaultCashAmount)), Math.max(0, defaultBankAmount))
+  );
+  // Typed cash and bank are money received, so the deposit gives way to them.
+  const depositAmount = Math.max(
+    0, Math.min(depositChoice ?? availableDeposit, availableDeposit, cap - cashAmount - bankAmount)
+  );
+  const [skipReason, setSkipReason] = useState<DepositSkipReasonCode | null>(null);
+  const [skipNote, setSkipNote] = useState('');
   const [notes, setNotes] = useState(defaultNotes);
   const { getToday } = useTimezone();
   const [paymentDate, setPaymentDate] = useState(
@@ -106,52 +119,48 @@ export function PaymentForm({
   const [showVietQr, setShowVietQr] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const errorRef = useRef<HTMLDivElement>(null);
 
-  const availableDeposit = externalDepositBalance ?? depositBalanceData.depositBalance;
-  const outstandingBalance = externalOutstandingBalance ?? depositBalanceData.outstandingBalance;
-
+  // The message is at the top of a long form; the save button is at the bottom.
   useEffect(() => {
-    if (defaultCustomerId && externalDepositBalance === undefined) {
-      loadDeposits(defaultCustomerId);
-    }
-  }, [defaultCustomerId, externalDepositBalance, loadDeposits]);
-
-  const applySources = useCallback(
-    (next: {deposit: number;cash: number;bank: number;}) => {
-      const allocated = allocatePaymentSources(cap, next);
-      setDepositAmount(allocated.deposit);
-      setCashAmount(allocated.cash);
-      setBankAmount(allocated.bank);
-      return allocated;
-    },
-    [cap]
-  );
+    if (submitError) errorRef.current?.scrollIntoView?.({ block: 'center' });
+  }, [submitError]);
 
   const handleDepositChange = useCallback((v: number | null) => {
     const deposit = Math.max(0, Math.min(availableDeposit, v ?? 0));
-    applySources({ deposit, cash: cashAmount, bank: bankAmount });
-  }, [applySources, availableDeposit, cashAmount, bankAmount]);
+    const next = allocatePaymentSources(cap, { deposit, cash: cashAmount, bank: bankAmount });
+    setDepositChoice(next.deposit);
+    setCashAmount(next.cash);
+    setBankAmount(next.bank);
+  }, [availableDeposit, cap, cashAmount, bankAmount]);
 
   const handleCashChange = useCallback((v: number | null) => {
-    applySources({ deposit: depositAmount, cash: Math.max(0, v ?? 0), bank: bankAmount });
-  }, [applySources, depositAmount, bankAmount]);
+    const cash = Math.min(cap, Math.max(0, v ?? 0));
+    setCashAmount(cash);
+    setBankAmount(Math.min(bankAmount, cap - cash));
+  }, [cap, bankAmount]);
 
   const handleBankChange = useCallback((v: number | null) => {
-    applySources({ deposit: depositAmount, cash: cashAmount, bank: Math.max(0, v ?? 0) });
-  }, [applySources, depositAmount, cashAmount]);
+    setBankAmount(Math.min(cap - cashAmount, Math.max(0, v ?? 0)));
+  }, [cap, cashAmount]);
 
   const useMaxDeposit = useCallback(() => {
-    const target = Math.min(availableDeposit, cap);
-    applySources({ deposit: target, cash: 0, bank: 0 });
-  }, [applySources, availableDeposit, cap]);
+    setDepositChoice(null);
+    setCashAmount(0);
+    setBankAmount(0);
+  }, []);
 
   const totalPayment = depositAmount + cashAmount + bankAmount;
   const atCap = cap > 0 && Math.abs(totalPayment - cap) <= 0.01;
   const remaining = Math.max(0, cap - totalPayment);
+  const skippedDeposit = isEdit ? 0 : Math.min(availableDeposit, totalPayment) - depositAmount;
+  const isSkippingDeposit = skippedDeposit > 0.01;
+  const missingSkipReason =
+    isSkippingDeposit && (!skipReason || (skipReason === 'other' && !skipNote.trim()));
 
   async function handleSubmit(e?: React.FormEvent) {
     e?.preventDefault();
-    if (totalPayment <= 0 || cap <= 0) return;
+    if (submitDisabled) return;
 
     let method: PaymentFormData['method'] = 'cash';
     const activeCount = [depositAmount > 0, cashAmount > 0, bankAmount > 0].filter(Boolean).length;
@@ -178,18 +187,28 @@ export function PaymentForm({
         paymentDate,
         referenceCode: referenceCode.trim() || undefined,
         sources: { depositAmount, cashAmount, bankAmount },
-        allocations: [allocation]
+        allocations: [allocation],
+        ...(isSkippingDeposit && skipReason ? {
+          depositSkipReason: skipReason,
+          depositSkipNote: skipReason === 'other' ? skipNote.trim() : undefined
+        } : {})
       });
     } catch (error) {
-      const message = error instanceof Error ? error.message : 'Payment failed';
-      setSubmitError(message);
+      if (error instanceof ApiError && error.code === 'B_DEPOSIT_INSUFFICIENT') {
+        // Another cashier used the deposit after this form opened.
+        setSubmitError(t('depositFirst.insufficient'));
+        reloadBalance();
+      } else {
+        setSubmitError(error instanceof Error ? error.message : 'Payment failed');
+      }
       console.error('Payment save failed:', error);
     } finally {
       setIsSaving(false);
     }
   }
 
-  const submitDisabled = isSaving || totalPayment <= 0 || cap <= 0;
+  const submitDisabled =
+    isSaving || totalPayment <= 0 || cap <= 0 || balanceStatus !== 'ready' || missingSkipReason;
 
   return (
     <div className="modal-container">
@@ -225,14 +244,22 @@ export function PaymentForm({
 
           <form onSubmit={handleSubmit} className="payment-ipad-form modal-body px-4 py-5 space-y-5 sm:px-6 sm:py-6">
           {submitError && (
-            <div className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
+            <div ref={errorRef} role="alert" className="p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
               {submitError}
             </div>
           )}
+          {balanceStatus === 'error' &&
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 p-3 bg-red-50 border border-red-200 rounded-lg text-sm text-red-600">
+              <span>{t('depositFirst.balanceError')}</span>
+              <button type="button" onClick={reloadBalance} className="min-h-9 px-3 py-1 font-medium bg-white border border-red-200 rounded-lg hover:bg-red-100 transition-colors">
+                {t('depositFirst.retry')}
+              </button>
+            </div>
+          }
           <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2">
             <div className="bg-emerald-50 rounded-xl p-3 border border-emerald-100">
               <p className="text-xs text-emerald-600 mb-0.5">{t('sDVDeposit')}</p>
-              <p className="break-words text-base font-bold text-emerald-700 tabular-nums sm:text-lg">{formatVND(availableDeposit)}</p>
+              <p className="break-words text-base font-bold text-emerald-700 tabular-nums sm:text-lg">{balanceStatus === 'ready' ? formatVND(availableDeposit) : '…'}</p>
             </div>
             <div className="bg-red-50 rounded-xl p-3 border border-red-100">
               <p className="text-xs text-red-600 mb-0.5">{t('cnNOutstanding')}</p>
@@ -283,7 +310,7 @@ export function PaymentForm({
                     <div className="min-w-0">
                       <span className="text-sm font-medium text-gray-700">{t('fromWallet')}</span>
                       {/* polish: gray-400 → gray-500 for legibility */}
-                      <span className="ml-0 block break-words text-xs text-gray-500 min-[380px]:ml-2 min-[380px]:inline">{t('sn')} {formatVND(availableDeposit)}</span>
+                      <span className="ml-0 block break-words text-xs text-gray-500 min-[380px]:ml-2 min-[380px]:inline">{t('sn')} {balanceStatus === 'ready' ? formatVND(availableDeposit) : '…'}</span>
                     </div>
                   </div>
                   {/* polish: title tooltip when cap=0 so disabled state explains itself */}
@@ -300,6 +327,7 @@ export function PaymentForm({
                 <CurrencyInput
                   value={depositAmount || null}
                   onChange={handleDepositChange}
+                  disabled={balanceStatus !== 'ready'}
                   placeholder="0" />
                 
               </div>
@@ -362,6 +390,15 @@ export function PaymentForm({
                 
               </div>
             </div>
+
+            {isSkippingDeposit &&
+            <DepositSkipReason
+              skippedAmount={skippedDeposit}
+              reason={skipReason}
+              note={skipNote}
+              onReasonChange={setSkipReason}
+              onNoteChange={setSkipNote} />
+            }
 
             {/* Total summary panel */}
             <div
@@ -456,6 +493,11 @@ export function PaymentForm({
           </div>
           {/* Footer inside form so Enter key submits and type="submit" works natively */}
           <div className="modal-footer px-4 py-4 bg-gray-50 border-t border-gray-100 flex flex-col-reverse justify-end gap-2 -mx-4 -mb-5 mt-4 sm:-mx-6 sm:-mb-6 sm:flex-row sm:gap-3 sm:px-6 sm:py-5">
+            {missingSkipReason &&
+            <p role="status" className="self-center text-sm font-medium text-amber-800 sm:mr-auto">
+                {t('depositFirst.reasonNeeded')}
+              </p>
+            }
             <button
               type="button"
               onClick={onClose}

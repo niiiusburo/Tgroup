@@ -34,6 +34,9 @@ If the request lacks `deposit_type` and `allocations`, and `method` is not `depo
 ### Step B: Receipt number generation
 If `deposit_type = 'deposit'` and no `receipt_number` is provided, `generateReceiptNumber('TUKH')` is called. It upserts into `receipt_sequences (prefix, year)` and returns a zero-padded sequential number.
 
+### Step B2: Deposit first (INV-028)
+For treatment payments only, inside the transaction: lock the customer row (`partners ... FOR UPDATE`), read the balance with the same SQL as `GET /api/CustomerBalance/:id` (`payments/depositRules.js`), reject use above the balance with `409 B_DEPOSIT_INSUFFICIENT`, and store `deposit_skip_reason` / `deposit_skip_note` / `deposit_skip_by` when usable deposit is left (`not_given` when the client sends no reason). Lock order is customer, then order. Refund, void, edit and delete of a deposit do not check the balance yet.
+
 ### Step C: Residual validation (`validateAllocationResidual`)
 For every allocation object:
 - If `invoice_id` is set, the allocated amount must not exceed `saleorders.residual + 0.01`.

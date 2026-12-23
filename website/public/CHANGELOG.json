@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.32.62",
+    "date": "2026-12-23",
+    "commit": "pending",
+    "highlights": "The payment form now uses the customer's deposit first.",
+    "sections": [
+      {
+        "title": "New Features",
+        "items": [
+          "When a customer has a deposit, the payment form fills it in automatically.",
+          "If the deposit is not used, the cashier must choose a reason, and the reason is saved."
+        ]
+      },
+      {
+        "title": "Bug Fixes",
+        "items": [
+          "Two cashiers can no longer spend the same deposit.",
+          "If the deposit balance does not load, the form shows an error and does not show 0."
+        ]
+      }
+    ]
+  },
+  {
     "version": "0.32.61",
     "date": "2026-10-29",
     "commit": "pending",

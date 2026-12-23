@@ -251,6 +251,7 @@ All other cosmetic tables (appointments, payments, saleorders, etc.) are structu
 | **R** | `payments.js`, `reports.js`, `dashboardReports.js`, `customerBalance.js`, `receipts.js`, `partners.js` (KPIs), employee revenue export builder |
 | **E** | `GET/POST/PATCH/DELETE /api/Payments`, `GET /api/AccountPayments` |
 | **UI** | Payment page, PaymentHistory, DepositWallet, CustomerProfile payments tab, Reports revenue |
+| **Deposit skip** | `deposit_skip_reason`, `deposit_skip_note`, `deposit_skip_by` (migration 074, INV-028): written only by `POST /api/Payments`; not read by any screen or export yet |
 | **Risk** | **Critical** — `method` enum (`cash` | `bank_transfer` | `deposit` | `mixed`) is mirrored in `website/src/types/payment.ts`. Mismatches break type guards and allocation logic. |
 
 > Import note: `dbo.accountpayments` can be a non-writable legacy placeholder view in local demo schemas. New TDental import flows should populate `dbo.payments` and `dbo.payment_allocations`, and use `accountpayments` only as a read fallback when present.

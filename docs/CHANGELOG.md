@@ -14,6 +14,18 @@ Categories: `Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`, `D
 
 ---
 
+## [0.32.62] — 2026-12-23
+### Added
+- Payment form uses the customer's deposit first; paying less from the deposit than possible needs a reason, saved on the payment — @agent — INV-028. Before, the deposit box started at 0, so open deposits were often skipped.
+
+### Fixed
+- `POST /api/Payments` locks the customer and rejects deposit use above the balance, so two cashiers cannot spend the same deposit; negative source amounts are rejected — @agent — INV-028.
+- The payment form shows save errors and stays open; before, the profile page hid them — @agent — INV-028.
+- A failed deposit-balance load blocks saving with a retry, and no longer shows 0 — @agent — INV-028.
+
+### Data
+- Migration `074_payment_deposit_skip_reason.sql` adds nullable `deposit_skip_reason`, `deposit_skip_note`, `deposit_skip_by` to `dbo.payments`; apply before the API deploy — @agent — INV-028.
+
 ## [0.32.61] — 2026-10-29
 ### Fixed
 - Payment create/void/delete now move `saleorders.totalpaid` by the same amount as `residual`, and copy paid/owed onto the line of single-line orders — @agent — INV-027. Before, only `residual` moved, so ~4,600 NK slips showed a stale or zero "paid" amount in the customer profile, partner KPIs, services export and top-spenders report.

@@ -17,7 +17,7 @@
 
 Current inventory from disk:
 
-- **Canonical directory:** `api/migrations/` — 51 runnable root SQL files. Five customer-source incident artifacts remain under `RETIRED-DESTRUCTIVE-DO-NOT-RUN/` with non-executable `.sql.retired` extensions.
+- **Canonical directory:** `api/migrations/` — 52 runnable root SQL files. Five customer-source incident artifacts remain under `RETIRED-DESTRUCTIVE-DO-NOT-RUN/` with non-executable `.sql.retired` extensions.
 - **Supplemental directory:** `api/src/db/migrations/` — 5 SQL files. These are straggler migrations (`payment_category`, customer face embeddings, payment-proof confirmation/permission/UUID changes) that should be consolidated into the canonical migration path or explicitly promoted by a future runbook decision.
 - **Runbook status:** `docs/RUNBOOK.md` and `docs/runbooks/DEPLOYMENT.md` both use `api/migrations/*.sql` as the canonical deploy loop. Supplemental files under `api/src/db/migrations/` are not covered by that loop unless explicitly run or consolidated.
 
@@ -79,8 +79,9 @@ Current inventory from disk:
 | 048 | `048_investor_customer_scope.sql` | Creates/normalizes investor customer allowlist and seeds read/export-only investor permission group | `CREATE TABLE dbo.investor_clients`; add live-compatible `lob`, `marked_by_partner_id`, `marked_at`, `datecreated`, `lastupdated`; seed `investor` group permissions using case-insensitive group lookup | Drop `dbo.investor_clients` only after removing investor access; delete seeded permissions if replacing group | 2026-07 |
 | 049 | `049_investor_accounts_nk2_credentials.sql` | Adds/normalizes same-portal investor credential records linked to `dbo.partners` | `CREATE TABLE dbo.investor_accounts`; normalize older `is_active`, `created_at`, `updated_at` into `active`, `datecreated`, `lastupdated` | Drop `dbo.investor_accounts` after disabling investor login fallback | 2026-07 |
 | 050 | `050_add_customer_source_foreign_keys.sql` | Retains customer/order attribution lookup rows with validated source foreign keys | Add idempotent `partners.sourceid` and `saleorders.sourceid` → `customersources.id` FKs with `ON DELETE RESTRICT`; live preflight found zero orphans | Drop the two named constraints only if a replacement retention guard exists | Pending normal PR/merge/deploy |
+| 074 | `074_payment_deposit_skip_reason.sql` | Records why a payment did not use the available deposit (INV-028). Number follows `073`, the highest file on the NK server | `ALTER TABLE dbo.payments ADD COLUMN IF NOT EXISTS deposit_skip_reason, deposit_skip_note, deposit_skip_by`; apply before the API | Roll back the API first, then drop the three columns | Pending deploy approval |
 
-**Total canonical migrations:** 51 runnable `.sql` files in the root of `api/migrations/`. Five customer-source rewrite artifacts are quarantined with `.sql.retired` extensions under `RETIRED-DESTRUCTIVE-DO-NOT-RUN/` and are not part of the runnable count.
+**Total canonical migrations:** 52 runnable `.sql` files in the root of `api/migrations/`. Five customer-source rewrite artifacts are quarantined with `.sql.retired` extensions under `RETIRED-DESTRUCTIVE-DO-NOT-RUN/` and are not part of the runnable count.
 
 ## Supplemental Migration Files
 

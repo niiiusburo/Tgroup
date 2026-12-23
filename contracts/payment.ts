@@ -13,10 +13,13 @@ export const PaymentBaseSchema = z.object({
   payment_date: z.string().optional().nullable(),
   reference_code: z.string().optional().nullable(),
   status: z.enum(["posted", "voided"]).optional().nullable(),
-  deposit_used: z.coerce.number().optional().nullable(),
-  cash_amount: z.coerce.number().optional().nullable(),
-  bank_amount: z.coerce.number().optional().nullable(),
+  deposit_used: z.coerce.number().min(0).optional().nullable(),
+  cash_amount: z.coerce.number().min(0).optional().nullable(),
+  bank_amount: z.coerce.number().min(0).optional().nullable(),
   deposit_type: z.enum(["deposit", "refund", "usage"]).optional().nullable(),
+  // Why an available deposit was not used first (INV-028).
+  deposit_skip_reason: z.enum(["other_service", "customer_request", "refund_pending", "other"]).optional().nullable(),
+  deposit_skip_note: z.string().max(500).optional().nullable(),
   receipt_number: z.string().optional().nullable(),
   allocations: z.array(z.object({
     invoice_id: z.string().uuid().optional(),

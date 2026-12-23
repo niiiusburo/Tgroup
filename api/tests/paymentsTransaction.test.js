@@ -49,6 +49,8 @@ describe('POST /api/Payments transaction integrity', () => {
   it('commits payment insert, allocation insert, and residual update on the same client', async () => {
     const client = makeClient(async (sql) => {
       if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
+      if (sql.includes('FROM partners WHERE id = $1 FOR UPDATE')) return { rows: [{ id: CUSTOMER_ID }] };
+      if (sql.includes('AS total_deposited')) return { rows: [{ total_deposited: '0', total_used: '0', total_refunded: '0' }] };
       if (sql.includes('SELECT residual FROM saleorders')) return { rows: [{ residual: '1200000' }] };
       if (sql.includes('INSERT INTO payments')) {
         return {
@@ -131,6 +133,8 @@ describe('POST /api/Payments transaction integrity', () => {
   it('rolls back the payment insert when allocation insert fails', async () => {
     const client = makeClient(async (sql) => {
       if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rows: [] };
+      if (sql.includes('FROM partners WHERE id = $1 FOR UPDATE')) return { rows: [{ id: CUSTOMER_ID }] };
+      if (sql.includes('AS total_deposited')) return { rows: [{ total_deposited: '0', total_used: '0', total_refunded: '0' }] };
       if (sql.includes('SELECT residual FROM saleorders')) return { rows: [{ residual: '1200000' }] };
       if (sql.includes('INSERT INTO payments')) {
         return {

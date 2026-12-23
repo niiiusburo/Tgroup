@@ -20,22 +20,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { renderWithProviders } from '@/test/test-utils';
 import '@testing-library/jest-dom/vitest';
+import { ApiError } from '@/lib/api/core';
 import { PaymentForm } from '../PaymentForm';
 import type { ServicePaymentContext } from '../ServicePaymentCard';
 
 // ─── Mock only what the refactored form actually uses ───────────────────────
 
-vi.mock('@/hooks/useDeposits', () => ({
-  useDeposits: () => ({
-    loadDeposits: vi.fn(),
-    balance: {
-      depositBalance: 500000,
-      outstandingBalance: 200000,
-      totalDeposited: 0,
-      totalUsed: 0,
-      totalRefunded: 0,
-    },
-  }),
+const { fetchCustomerBalance } = vi.hoisted(() => ({ fetchCustomerBalance: vi.fn() }));
+vi.mock('@/lib/api', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/api')>()),
+  fetchCustomerBalance,
 }));
 
 // VietQrModal is rendered conditionally; mock it to avoid SVG/canvas errors in jsdom
@@ -69,7 +63,6 @@ const BASE_PROPS = {
   defaultCustomerId: 'cust-1',
   defaultCustomerName: 'Nguyễn Văn A',
   defaultCustomerPhone: '0901111111',
-  depositBalance: 1_000_000,
   outstandingBalance: 0,
   onClose: vi.fn(),
 };
@@ -79,7 +72,15 @@ function typeCurrency(input: HTMLElement, amount: number) {
   fireEvent.change(input, { target: { value: String(amount) } });
 }
 
+function mockBalance(depositBalance: number) {
+  fetchCustomerBalance.mockResolvedValue({ depositBalance, outstandingBalance: 0 });
+}
+
 /** Get the three currency inputs: [deposit, cash, bank] */
+function submitButton() {
+  return screen.getByRole('button', { name: /ghiNhnThanhTon/i });
+}
+
 function getSourceInputs() {
   return screen.getAllByPlaceholderText('0');
 }
@@ -89,6 +90,7 @@ function getSourceInputs() {
 describe('PaymentForm — new contract', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockBalance(0);
   });
 
   // ── 1. Renders service card locked ─────────────────────────────────────────
@@ -242,36 +244,24 @@ describe('PaymentForm — new contract', () => {
   });
 
   // ── 7. Cap enforcement across mixed sources ────────────────────────────────
-  it('clamps bank amount when deposit+cash+bank would exceed residual=500000', async () => {
+  it('caps mixed sources at the residual: typed cash and bank stay, the deposit gives way', async () => {
+    mockBalance(1_000_000);
     const onSubmit = vi.fn();
-    const residual = 500_000;
-    const ctx: ServicePaymentContext = { ...SALEORDER_CTX, residual };
+    const ctx: ServicePaymentContext = { ...SALEORDER_CTX, residual: 500_000 };
 
-    renderWithProviders(
-      <PaymentForm
-        {...BASE_PROPS}
-        depositBalance={1_000_000}
-        serviceContext={ctx}
-        onSubmit={onSubmit}
-      />
-    );
+    renderWithProviders(<PaymentForm {...BASE_PROPS} serviceContext={ctx} onSubmit={onSubmit} />);
+    await waitFor(() => expect(getSourceInputs()[0]).toHaveValue('500.000'));
 
     const inputs = getSourceInputs();
-    // deposit = inputs[0], cash = inputs[1], bank = inputs[2]
-    await act(async () => { typeCurrency(inputs[0], 200_000); });
     await act(async () => { typeCurrency(inputs[1], 200_000); });
-    await act(async () => { typeCurrency(inputs[2], 200_000); });
-
-    const submitButton = screen.getByRole('button', { name: /ghiNhnThanhTon/i });
-    await act(async () => { fireEvent.click(submitButton); });
+    await act(async () => { typeCurrency(inputs[2], 400_000); });
+    await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /customer_request/ })); });
+    await act(async () => { fireEvent.click(submitButton()); });
 
     await waitFor(() => expect(onSubmit).toHaveBeenCalledTimes(1));
     const { amount, sources } = onSubmit.mock.calls[0][0];
-
     expect(amount).toBe(500_000);
-    expect(sources?.depositAmount).toBe(200_000);
-    expect(sources?.cashAmount).toBe(200_000);
-    expect(sources?.bankAmount).toBe(100_000);
+    expect(sources).toEqual({ depositAmount: 0, cashAmount: 200_000, bankAmount: 300_000 });
   });
 
   // ── 8a. Submit payload carries saleorder allocation ────────────────────────
@@ -409,17 +399,19 @@ describe('PaymentForm — new contract', () => {
     const onSubmit = vi.fn();
     const residual = 300_000;
     const walletBalance = 1_000_000;
+    mockBalance(walletBalance);
     const ctx: ServicePaymentContext = { ...SALEORDER_CTX, residual };
 
     renderWithProviders(
       <PaymentForm
         {...BASE_PROPS}
-        depositBalance={walletBalance}
         serviceContext={ctx}
         onSubmit={onSubmit}
       />
     );
 
+    await waitFor(() => expect(getSourceInputs()[0]).toHaveValue('300.000'));
+    await act(async () => { typeCurrency(getSourceInputs()[1], 100_000); });
     const useAllButton = screen.getByRole('button', { name: 'dngTtC' });
     await act(async () => { fireEvent.click(useAllButton); });
 
@@ -433,5 +425,108 @@ describe('PaymentForm — new contract', () => {
     expect(sources?.depositAmount).toBe(residual);
     // Wallet balance (1,000,000) must NOT be the submitted amount
     expect(amount).not.toBe(walletBalance);
+  });
+});
+
+describe('PaymentForm — deposit first (INV-028)', () => {
+  const RESIDUAL = SALEORDER_CTX.residual; // 800,000
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  function renderForm(onSubmit = vi.fn()) {
+    renderWithProviders(<PaymentForm {...BASE_PROPS} serviceContext={SALEORDER_CTX} onSubmit={onSubmit} />);
+    return onSubmit;
+  }
+
+  async function submit() {
+    await act(async () => { fireEvent.click(submitButton()); });
+  }
+
+  it('fills the deposit up to the amount owed and submits without a reason', async () => {
+    mockBalance(1_000_000);
+    const onSubmit = renderForm();
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    expect(screen.queryAllByRole('radio')).toHaveLength(0);
+    await submit();
+
+    const payload = onSubmit.mock.calls[0][0];
+    expect(payload).toMatchObject({ amount: RESIDUAL, method: 'deposit', sources: { depositAmount: RESIDUAL, cashAmount: 0, bankAmount: 0 } });
+    expect(payload).not.toHaveProperty('depositSkipReason');
+  });
+
+  it('keeps the whole small deposit when cash pays the rest', async () => {
+    mockBalance(300_000);
+    const onSubmit = renderForm();
+    await waitFor(() => expect(getSourceInputs()[0]).toHaveValue('300.000'));
+    await act(async () => { typeCurrency(getSourceInputs()[1], 500_000); });
+    await submit();
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ amount: RESIDUAL, method: 'mixed', sources: { depositAmount: 300_000, cashAmount: 500_000, bankAmount: 0 } });
+  });
+
+  it('blocks a cash payment that skips the deposit until a reason is chosen', async () => {
+    mockBalance(1_000_000);
+    const onSubmit = renderForm();
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    await act(async () => { typeCurrency(getSourceInputs()[1], RESIDUAL); });
+
+    expect(submitButton()).toBeDisabled();
+    expect(screen.getByText('depositFirst.reasonNeeded')).toBeInTheDocument();
+    fireEvent.submit(document.querySelector('form')!);
+    expect(onSubmit).not.toHaveBeenCalled();
+
+    await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /other_service/ })); });
+    await submit();
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ method: 'cash', depositSkipReason: 'other_service', sources: { depositAmount: 0, cashAmount: RESIDUAL } });
+  });
+
+  it('requires text for the reason "other"', async () => {
+    mockBalance(1_000_000);
+    const onSubmit = renderForm();
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    await act(async () => { typeCurrency(getSourceInputs()[1], RESIDUAL); });
+    await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /reasons\.other$/ })); });
+    expect(submitButton()).toBeDisabled();
+    await act(async () => { fireEvent.change(screen.getByLabelText('depositFirst.notePlaceholder'), { target: { value: ' giữ lại ' } }); });
+    await submit();
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ depositSkipReason: 'other', depositSkipNote: 'giữ lại' });
+  });
+
+  it('gives the deposit back when typed cash is removed, and drops the old reason', async () => {
+    mockBalance(1_000_000);
+    const onSubmit = renderForm();
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    await act(async () => { typeCurrency(getSourceInputs()[1], RESIDUAL); });
+    await act(async () => { fireEvent.click(screen.getByRole('radio', { name: /refund_pending/ })); });
+    await act(async () => { fireEvent.change(getSourceInputs()[1], { target: { value: '' } }); });
+    expect(getSourceInputs()[0]).toHaveValue('800.000');
+    await submit();
+    expect(onSubmit.mock.calls[0][0]).not.toHaveProperty('depositSkipReason');
+  });
+
+  it('shows an error and blocks saving when the balance does not load, then recovers', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    fetchCustomerBalance.mockRejectedValueOnce(new Error('down'));
+    renderForm();
+    await screen.findByText('depositFirst.balanceError');
+    expect(getSourceInputs()[0]).toBeDisabled();
+    await act(async () => { typeCurrency(getSourceInputs()[1], 100_000); });
+    expect(submitButton()).toBeDisabled();
+
+    mockBalance(0);
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'depositFirst.retry' })); });
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+  });
+
+  it('reloads the balance when another cashier used the deposit first', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockBalance(1_000_000);
+    renderForm(vi.fn().mockRejectedValue(new ApiError({ status: 409, code: 'B_DEPOSIT_INSUFFICIENT', message: 'x' })));
+    await waitFor(() => expect(submitButton()).toBeEnabled());
+    mockBalance(200_000);
+    await submit();
+    await screen.findByText('depositFirst.insufficient');
+    await waitFor(() => expect(getSourceInputs()[0]).toHaveValue('200.000'));
   });
 });

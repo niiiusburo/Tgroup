@@ -231,6 +231,7 @@ sequenceDiagram
 
 **Invariants:** INV-003, INV-004, INV-010, INV-011, INV-012.
 **Failure modes:**
+- Deposit use above the balance → 409, customer row lock (INV-028).
 - Stale residual (paid via other channel) → over-charge risk.
 - Concurrent deposits → race condition on residual (no row lock currently).
 
